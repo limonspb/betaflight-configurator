@@ -316,7 +316,14 @@ import { useInterval } from "../../composables/useInterval";
 import { have_sensor } from "../../js/sensor_helpers";
 import { useSetupData } from "../../composables/setup/useSetupData";
 import Model from "../../js/model";
-import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47, API_VERSION_1_48 } from "../../js/data_storage";
+import {
+    API_VERSION_1_45,
+    API_VERSION_1_46,
+    API_VERSION_1_47,
+    API_VERSION_1_48,
+    API_VERSION_1_50,
+} from "../../js/data_storage";
+import { bit_check } from "../../js/bit";
 import { gui_log } from "../../js/gui_log";
 import { ispConnected } from "../../js/utils/connection";
 import { addArrayElementsAfter, replaceArrayElement } from "../../js/utils/array";
@@ -419,6 +426,16 @@ const prepareDisarmFlags = function () {
         addArrayElementsAfter(elements, "POSHOLD", ["AUTOPILOT"]);
     }
 
+    // MSP_STATUS_EX identifies which optional reasons precede ARM_SWITCH.
+    if (semver.gte(cfg.apiVersion, API_VERSION_1_50)) {
+        if (bit_check(cfg.configStateFlag, 1)) {
+            elements.push("TAIL_MODE");
+        }
+        if (bit_check(cfg.configStateFlag, 2)) {
+            elements.push("NOSIM");
+        }
+    }
+
     // Build arming flags state instead of manipulating DOM
     const flags = Array.from({ length: cfg.armingDisableCount }, (_, i) => {
         const isLastBit = i === cfg.armingDisableCount - 1;
@@ -461,10 +478,9 @@ const prepareDisarmFlags = function () {
     fcStore.updateArmingFlags(cfg.armingDisableFlags);
 };
 
-// Watch for armingDisableCount changes to rebuild the arming flags array
 const stopArmingCount = watch(
-    () => fcStore.config.armingDisableCount,
-    (newCount) => {
+    [() => fcStore.config.armingDisableCount, () => fcStore.config.configStateFlag],
+    ([newCount]) => {
         if (newCount > 0) {
             prepareDisarmFlags();
         }

@@ -68,6 +68,48 @@ describe("Setup MSP wiring", () => {
         vi.restoreAllMocks();
     });
 
+    it.each([
+        { state: 0, reasons: [] },
+        { state: 2, reasons: ["TAIL_MODE"] },
+        { state: 4, reasons: ["NOSIM"] },
+        { state: 7, reasons: ["TAIL_MODE", "NOSIM"] },
+    ])("keeps ARM_SWITCH last for config state $state", async ({ state, reasons }) => {
+        fcStore.config.apiVersion = "1.50.0";
+        fcStore.config.configStateFlag = state;
+        fcStore.config.armingDisableCount = 30 + reasons.length;
+        wrapper = mountTab();
+        await flushPromises();
+
+        expect(fcStore.armingFlags[15].name).toBe("BST");
+        expect(fcStore.armingFlags.slice(29).map((flag) => flag.name)).toEqual([...reasons, "ARM_SWITCH"]);
+        const armSwitch = 2 ** (29 + reasons.length);
+        fcStore.config.armingDisableFlags = armSwitch;
+        await flushPromises();
+        expect(fcStore.activeFlagNames).toEqual(["ARM_SWITCH"]);
+        expect(fcStore.isReadyToArm).toBe(true);
+
+        for (const [i, reason] of reasons.entries()) {
+            fcStore.config.armingDisableFlags = 2 ** (29 + i);
+            await flushPromises();
+            expect(fcStore.activeFlagNames).toEqual([reason]);
+            expect(fcStore.isReadyToArm).toBe(false);
+        }
+    });
+
+    it("updates the reason when the flag count stays the same", async () => {
+        fcStore.config.apiVersion = "1.50.0";
+        fcStore.config.armingDisableCount = 31;
+        fcStore.config.armingDisableFlags = 2 ** 29;
+        wrapper = mountTab();
+        await flushPromises();
+        expect(fcStore.armingFlags[29].name).toBe("30");
+
+        fcStore.config.configStateFlag = 4;
+        await flushPromises();
+        expect(fcStore.armingFlags[29]).toMatchObject({ name: "NOSIM", visible: true });
+        expect(fcStore.isReadyToArm).toBe(false);
+    });
+
     it("renders nothing and starts no polling when switching away cancels the load", async () => {
         vi.mocked(MSP.promise).mockRejectedValueOnce(new MspCancelledError("cancelled", MSPCodes.MSP_ACC_TRIM));
         wrapper = mountTab();

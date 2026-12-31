@@ -1307,6 +1307,12 @@
         "message": "Autopilot mode switch is active",
         "description": "Message that pops up to describe the AUTOPILOT arming disable flag"
     },
+    "initialSetupArmingDisableFlagsTooltipTAIL_MODE": {
+        "message": "Hover is selected. Check for conflicting modes and a valid attitude estimate."
+    },
+    "initialSetupArmingDisableFlagsTooltipNOSIM": {
+        "message": "Start a flight in the simulator before arming."
+    },
     "initialSetupArmingDisableFlagsTooltipARM_SWITCH": {
         "message": "One of the others disarm flags is active when arming",
         "description": "Message that pops up to describe the ARM_SWITCH arming disable flag"
